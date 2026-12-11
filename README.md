@@ -69,7 +69,7 @@ certbot certonly --authenticator dns-openipam --dns-openipam-azure-vault-url=htt
 For existing installs that need the added Azure Key Vault functionality, run as root or with sudo:
 
 ```
-/opt/certbot/bin/python -m pip install --upgrade certbot-dns-openipam --force-reinstall  # Make sure to replace "certbot-dns-openipam" with the full path if it you are in a different directory
+/opt/certbot/bin/python -m pip install ./certbot-dns-openipam --force-reinstall  # Make sure to replace "./certbot-dns-openipam" with the full path if it you are in a different directory
 ```
 
 Additionally, you will need to update the renewal .conf files with the new required parameters, being sure to remove any references to the OpenIPAM API credential file.
