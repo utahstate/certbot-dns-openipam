@@ -8,12 +8,26 @@ Named Arguments
 
 ========================================  =====================================
 ``--dns-openipam-credentials``          OpenIPAM credentials_ INI file.
-                                          (Required)
+                                          (Required unless
+                                          ``--dns-openipam-azure-vault-url``
+                                          is given)
+``--dns-openipam-azure-vault-url``      Azure Key Vault URL to read the
+                                          OpenIPAM API token from.
+``--dns-openipam-azure-secret-name``    Name of the Key Vault secret holding
+                                          the OpenIPAM API token. (Required
+                                          with ``--dns-openipam-azure-vault-url``)
+``--dns-openipam-azure-auth``           How to authenticate to Azure.
+                                          ``identity`` = system-assigned
+                                          managed identity, e.g. Azure Arc.
+                                          (Default: identity)
 ``--dns-openipam-propagation-seconds``  The number of seconds to wait for DNS
                                           to propagate before asking the ACME
                                           server to verify the DNS record.
                                           (Default: 180)
 ========================================  =====================================
+
+Only the Key Vault URL, secret name and auth method are saved in the renewal
+configuration; the API token is fetched from Key Vault on every run.
 
 
 Credentials
