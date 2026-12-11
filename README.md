@@ -53,12 +53,6 @@ echo "0 0,12 * * * root /opt/certbot/bin/python -c 'import random; import time; 
 
 Instead of keeping the API token in a local file, the plugin can read it from an Azure Key Vault secret. Authentication uses the machine's system-assigned managed identity (such as with an Azure Arc-connected server).
 
-Install the plugin with the `azure` extra:
-
-```
- /opt/certbot/bin/pip install 'certbot-dns-openipam[azure] @ git+https://git@github.com/utahstate/certbot-dns-openipam'
-```
-
 Requirements:
 - Store the OpenIPAM API token as a secret in the Key Vault.
 - Give the machine's managed identity permission to read that secret ("Key Vault Secrets User" role, or a `get` secret access policy).

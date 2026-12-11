@@ -8,6 +8,9 @@ version = '1.0.0'
 
 install_requires = [
     'setuptools>=39.0.1',
+    # Used to fetch the OpenIPAM API token from Azure Key Vault.
+    'azure-identity>=1.12',
+    'azure-keyvault-secrets>=4.7',
 ]
 
 if not os.environ.get('SNAP_BUILD'):
@@ -55,13 +58,6 @@ setup(
     packages=find_packages(),
     include_package_data=True,
     install_requires=install_requires,
-    extras_require={
-        # Optional: fetch the OpenIPAM API token from Azure Key Vault.
-        'azure': [
-            'azure-identity>=1.12',
-            'azure-keyvault-secrets>=4.7',
-        ],
-    },
     entry_points={
         'certbot.plugins': [
             'dns-openipam = certbot_dns_openipam._internal.dns_openipam:Authenticator',

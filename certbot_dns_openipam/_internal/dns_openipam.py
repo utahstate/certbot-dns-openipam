@@ -91,8 +91,8 @@ class Authenticator(dns_common.DNSAuthenticator):
             credential = self._get_azure_credential()
         except ImportError:
             raise errors.PluginError(
-                'Azure Key Vault support requires extra packages. Install them with: '
-                "pip install 'certbot-dns-openipam[azure]'")
+                'Azure Key Vault support requires the azure-identity and '
+                'azure-keyvault-secrets packages. Reinstall certbot-dns-openipam to get them.')
 
         vault_url = self.conf('azure-vault-url')
         secret_name = self.conf('azure-secret-name')
