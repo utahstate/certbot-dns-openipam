@@ -16,6 +16,10 @@ logger = logging.getLogger(__name__)
 
 ACCOUNT_URL = 'https://openipam.usu.edu/api/'
 
+# Supported ways of authenticating to Azure Key Vault. Add new methods here and
+# in Authenticator._get_azure_credential.
+AZURE_AUTH_METHODS = ['identity']
+
 
 class Authenticator(dns_common.DNSAuthenticator):
     """DNS Authenticator for OpenIPAM
@@ -30,12 +34,22 @@ class Authenticator(dns_common.DNSAuthenticator):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.credentials: Optional[CredentialsConfiguration] = None
+        self._api_token: Optional[str] = None
 
     @classmethod
     def add_parser_arguments(cls, add: Callable[..., None],
                              default_propagation_seconds: int = 180) -> None:
         super().add_parser_arguments(add, default_propagation_seconds)
-        add('credentials', help='OpenIPAM credentials INI file.')
+        add('credentials', help='OpenIPAM credentials INI file. Not needed when '
+                                '--dns-openipam-azure-vault-url is used.')
+        add('azure-vault-url',
+            help='Azure Key Vault URL to read the OpenIPAM API token from, '
+                 'e.g. https://myvault.vault.azure.net/')
+        add('azure-secret-name',
+            help='Name of the Azure Key Vault secret holding the OpenIPAM API token.')
+        add('azure-auth', choices=AZURE_AUTH_METHODS, default='identity',
+            help='How to authenticate to Azure Key Vault. "identity" uses the '
+                 'system-assigned managed identity (e.g. Azure Arc).')
 
     def more_info(self) -> str:
         return 'This plugin configures a DNS TXT record to respond to a dns-01 challenge using ' + \
@@ -44,15 +58,56 @@ class Authenticator(dns_common.DNSAuthenticator):
     def _validate_credentials(self, credentials: CredentialsConfiguration) -> None:
         token = credentials.conf('api-token')
         if not token:
-            raise errors.PluginError('{}: The dns_openipam_api_token is required. ')
+            raise errors.PluginError('dns_openipam_api_token is required in the credentials file.')
 
     def _setup_credentials(self) -> None:
+        if self.conf('azure-vault-url'):
+            if not self.conf('azure-secret-name'):
+                raise errors.PluginError(
+                    '--dns-openipam-azure-secret-name is required when '
+                    '--dns-openipam-azure-vault-url is set.')
+            self._api_token = self._get_token_from_key_vault()
+            return
+
         self.credentials = self._configure_credentials(
             'credentials',
             'OpenIPAM credentials INI file',
             None,
             self._validate_credentials
         )
+        self._api_token = self.credentials.conf('api-token')
+
+    def _get_azure_credential(self) -> Any:
+        auth = self.conf('azure-auth') or 'identity'
+        if auth == 'identity':
+            from azure.identity import ManagedIdentityCredential
+            # Detects Azure Arc (IDENTITY_ENDPOINT/IMDS_ENDPOINT) or Azure VM IMDS.
+            return ManagedIdentityCredential()
+        raise errors.PluginError(f'Unsupported --dns-openipam-azure-auth method: {auth}')
+
+    def _get_token_from_key_vault(self) -> str:
+        try:
+            from azure.keyvault.secrets import SecretClient
+            credential = self._get_azure_credential()
+        except ImportError:
+            raise errors.PluginError(
+                'Azure Key Vault support requires the azure-identity and '
+                'azure-keyvault-secrets packages. Reinstall certbot-dns-openipam to get them.')
+
+        vault_url = self.conf('azure-vault-url')
+        secret_name = self.conf('azure-secret-name')
+        logger.debug('Retrieving OpenIPAM API token from Key Vault %s (secret %s)',
+                     vault_url, secret_name)
+        try:
+            token = SecretClient(vault_url=vault_url, credential=credential) \
+                .get_secret(secret_name).value
+        except Exception as e:
+            raise errors.PluginError(
+                f'Unable to read secret {secret_name!r} from Azure Key Vault {vault_url}: {e}')
+        if not token:
+            raise errors.PluginError(
+                f'Azure Key Vault secret {secret_name!r} in {vault_url} is empty.')
+        return token
 
     def _perform(self, domain: str, validation_name: str, validation: str) -> None:
         self._get_openipam_client().add_txt_record(domain, validation_name, validation, self.ttl)
@@ -61,10 +116,9 @@ class Authenticator(dns_common.DNSAuthenticator):
         self._get_openipam_client().del_txt_record(domain, validation_name, validation)
 
     def _get_openipam_client(self) -> "_OpenIPAMClient":
-        if not self.credentials:  # pragma: no cover
+        if not self._api_token:  # pragma: no cover
             raise errors.Error("Plugin has not been prepared.")
-        if self.credentials.conf('api-token'):
-            return _OpenIPAMClient(None, self.credentials.conf('api-token'))
+        return _OpenIPAMClient(None, self._api_token)
 
 
 class _OpenIPAMClient:
