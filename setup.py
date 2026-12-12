@@ -8,6 +8,9 @@ version = '1.0.0'
 
 install_requires = [
     'setuptools>=39.0.1',
+    # Used to fetch the OpenIPAM API token from Azure Key Vault.
+    'azure-identity>=1.12',
+    'azure-keyvault-secrets>=4.7',
 ]
 
 if not os.environ.get('SNAP_BUILD'):

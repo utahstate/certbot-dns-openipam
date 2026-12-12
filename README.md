@@ -48,3 +48,28 @@ Finally, make sure to schedule a cron job to do the certificate renewals.  Insta
 ```
 echo "0 0,12 * * * root /opt/certbot/bin/python -c 'import random; import time; time.sleep(random.random() * 3600)' && sudo certbot renew -q" | sudo tee -a /etc/crontab > /dev/null
 ```
+
+## Using Azure Key Vault instead of an ini file
+
+Instead of keeping the API token in a local file, the plugin can read it from an Azure Key Vault secret. Authentication uses the machine's system-assigned managed identity (such as with an Azure Arc-connected server).
+
+Requirements:
+- Store the OpenIPAM API token as a secret in the Key Vault.
+- Give the machine's managed identity permission to read that secret ("Key Vault Secrets User" role, or a `get` secret access policy).
+- On Azure Arc, run certbot as root or as a user in the `himds` group, so it can read the Arc identity token.
+
+Run the plugin like this:
+
+```
+certbot certonly --authenticator dns-openipam --dns-openipam-azure-vault-url=https://<vault-name>.vault.azure.net/ --dns-openipam-azure-secret-name=<secret-name> --dns-openipam-propagation-seconds=180 -d example.usu.edu
+```
+
+`--dns-openipam-azure-auth` sets the Azure authentication method. Its default, `identity`, is currently the only option. Only the vault URL, secret name and auth method are saved in `/etc/letsencrypt/renewal/<hostname>.conf`. The token is fetched from Key Vault each time certbot runs and is never written to disk.
+
+For existing installs that need the added Azure Key Vault functionality, run as root or with sudo:
+
+```
+/opt/certbot/bin/python -m pip install ./certbot-dns-openipam --force-reinstall  # Make sure to replace "./certbot-dns-openipam" with the full path if it you are in a different directory
+```
+
+Additionally, you will need to update the renewal .conf files with the new required parameters, being sure to remove any references to the OpenIPAM API credential file.
